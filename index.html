@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Block World</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #87ceeb; font-family: Arial, sans-serif; }
+    canvas { display: block; }
+    #help { position: fixed; top: 14px; left: 14px; padding: 12px 14px; color: white; background: #0009; border-radius: 8px; line-height: 1.5; pointer-events: none; }
+    #crosshair { position: fixed; left: 50%; top: 50%; color: white; font-size: 24px; transform: translate(-50%, -50%); text-shadow: 0 1px 4px #000; pointer-events: none; }
+    #start { position: fixed; inset: 0; display: grid; place-items: center; background: #0006; }
+    #start button { padding: 14px 22px; border: 0; border-radius: 8px; font-size: 18px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="help"><strong>Block World</strong><br>WASD: move · Space: jump<br>Left click: place block<br>Right click: remove block<br>Esc: release mouse</div>
+  <div id="crosshair">+</div>
+  <div id="start"><button>Click to Play</button></div>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 35, 100);
+
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
+    camera.rotation.order = "YXZ";
+    camera.position.set(0, 1.7, 6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2));
+
+    const sunlight = new THREE.DirectionalLight(0xffffff, 2);
+    sunlight.position.set(-5, 12, 8);
+    scene.add(sunlight);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(200, 200),
+      new THREE.MeshStandardMaterial({ color: 0x55a84f })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.name = "ground";
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(200, 200, 0x477f43, 0x477f43);
+    grid.position.y = 0.01;
+    scene.add(grid);
+
+    const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
+    const blockMaterial = new THREE.MeshStandardMaterial({ color: 0xe6a43b });
+    const blocks = [];
+
+    function addBlock(x, y, z) {
+      const block = new THREE.Mesh(cubeGeometry, blockMaterial);
+      block.position.set(x, y, z);
+      block.userData.isBlock = true;
+      scene.add(block);
+      blocks.push(block);
+    }
+
+    addBlock(0, 0.5, 0);
+    addBlock(1, 0.5, 0);
+    addBlock(0, 1.5, 0);
+
+    const keys = new Set();
+    let yaw = 0;
+    let pitch = 0;
+    let verticalSpeed = 0;
+    let lastTime = performance.now();
+
+    const raycaster = new THREE.Raycaster();
+    const center = new THREE.Vector2(0, 0);
+
+    document.querySelector("#start button").addEventListener("click", () => {
+      document.body.requestPointerLock();
+    });
+
+    document.addEventListener("pointerlockchange", () => {
+      document.querySelector("#start").style.display =
+        document.pointerLockElement === document.body ? "none" : "grid";
+    });
+
+    document.addEventListener("mousemove", (event) => {
+      if (document.pointerLockElement !== document.body) return;
+      yaw -= event.movementX * 0.002;
+      pitch -= event.movementY * 0.002;
+      pitch = Math.max(-1.5, Math.min(1.5, pitch));
+      camera.rotation.set(pitch, yaw, 0);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      keys.add(event.code);
+      if (event.code === "Space") event.preventEvent;
+    });
+
+    document.addEventListener("keyup", (event) => keys.delete(event.code));
+    document.addEventListener("contextmenu", (event) => event.preventDefault());
+
+    document.addEventListener("mousedown", (event) => {
+      if (document.pointerLockElement !== document.body) return;
+
+      raycaster.setFromCamera(center, camera);
+      const hits = raycaster.intersectObjects([ground, ...blocks]);
+      if (!hits.length) return;
+      const hit = hits[0];
+
+      if (event.button === 2) {
+        if (hit.object.userData.isBlock) {
+          scene.remove(hit.object);
+          blocks.splice(blocks.indexOf(hit.object), 1);
+        }
+        return;
+      }
+
+      if (event.button === 0) {
+        const normal = hit.face.normal.clone().applyQuaternion(hit.object.quaternion);
+        const point = hit.point.clone().addScaledVector(normal, 0.51);
+        const x = Math.round(point.x);
+        const y = Math.floor(point.y) + 0.5;
+        const z = Math.round(point.z);
+        const occupied = blocks.some(block =>
+          block.position.distanceTo(new THREE.Vector3(x, y, z)) < 0.1
+        );
+        if (!occupied) addBlock(x, y, z);
+      }
+    });
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const delta = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (document.pointerLockElement === document.body) {
+        const forward = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+        const movement = new THREE.Vector3();
+
+        if (keys.has("KeyW")) movement.add(forward);
+        if (keys.has("KeyS")) movement.sub(forward);
+        if (keys.has("KeyD")) movement.add(right);
+        if (keys.has("KeyA")) movement.sub(right);
+
+        if (movement.lengthSq() > 0) {
+          movement.normalize().multiplyScalar(6 * delta);
+          camera.position.add(movement);
+        }
+
+        if (keys.has("Space") && camera.position.y <= 1.71) verticalSpeed = 7;
+        verticalSpeed -= 18 * delta;
+        camera.position.y += verticalSpeed * delta;
+
+        if (camera.position.y < 1.7) {
+          camera.position.y = 1.7;
+          verticalSpeed = 0;
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>
