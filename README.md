@@ -1,24 +1,20 @@
 # html
 
-## Block World
+## Neon Arena — 3D FPS
 
-A browser-based 3D block-building game.
+An original browser-based first-person arena game. It uses Three.js from a CDN, so the game needs an internet connection to load.
 
-### Play
+### Play on Chromebook
 
-Open `index.html` directly, or serve the repository locally:
+Open the GitHub Pages site in Chrome: https://nobodysemail044-cloud.github.io/html/
 
-```bash
-python -m http.server 8000
-```
+Click **PLAY** to capture the mouse, then use:
 
-Then visit `http://localhost:8000`.
+- **WASD** to move
+- **Mouse** to aim
+- **Left click** to fire
+- **R** to reload
+- **Space** to jump
+- **Esc** to pause/release the mouse
 
-### Controls
-
-- **WASD**: move
-- **Space**: jump
-- **Mouse**: look
-- **Left click**: place block
-- **Right click**: remove block
-- **Esc**: release mouse
+This is an original game prototype, not an official Roblox game and does not use Roblox assets.

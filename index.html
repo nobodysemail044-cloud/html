@@ -3,170 +3,235 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Block World</title>
+  <meta name="theme-color" content="#101827">
+  <title>Neon Arena — 3D FPS</title>
   <style>
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #87ceeb; font-family: Arial, sans-serif; }
+    :root { color-scheme: dark; font-family: system-ui, Arial, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #101827; }
     canvas { display: block; }
-    #help { position: fixed; top: 14px; left: 14px; padding: 12px 14px; color: white; background: #0009; border-radius: 8px; line-height: 1.5; pointer-events: none; }
-    #crosshair { position: fixed; left: 50%; top: 50%; color: white; font-size: 24px; transform: translate(-50%, -50%); text-shadow: 0 1px 4px #000; pointer-events: none; }
-    #start { position: fixed; inset: 0; display: grid; place-items: center; background: #0006; }
-    #start button { padding: 14px 22px; border: 0; border-radius: 8px; font-size: 18px; cursor: pointer; }
+    #hud { position: fixed; inset: 0; color: white; pointer-events: none; text-shadow: 0 2px 4px #000; }
+    #help { position: absolute; top: 14px; left: 14px; padding: 12px 15px; border: 1px solid #ffffff30; border-radius: 10px; background: #101827cc; line-height: 1.55; }
+    #stats { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 24px; padding: 10px 18px; border: 1px solid #ffffff30; border-radius: 10px; background: #101827dd; font-weight: 700; white-space: nowrap; }
+    #score { position: absolute; top: 16px; right: 18px; font-size: 20px; font-weight: 800; }
+    #crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 26px; font-weight: 300; color: #fff; }
+    #message { position: absolute; top: 42%; left: 50%; transform: translate(-50%,-50%); font-size: 22px; font-weight: 800; color: #9ff; opacity: 0; transition: opacity .12s; }
+    #overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: #07101bd9; color: white; }
+    #card { max-width: 470px; padding: 28px; border: 1px solid #ffffff30; border-radius: 16px; background: #172338; text-align: center; box-shadow: 0 18px 70px #0008; }
+    #card h1 { margin: 0 0 8px; font-size: 34px; }
+    #card p { color: #c8d4e5; line-height: 1.5; }
+    button { padding: 12px 22px; border: 0; border-radius: 8px; background: #23c6c8; color: #07101b; font-size: 17px; font-weight: 800; cursor: pointer; }
+    #tip { font-size: 12px; color: #9eacc1; }
   </style>
 </head>
 <body>
-  <div id="help"><strong>Block World</strong><br>WASD: move · Space: jump<br>Left click: place block<br>Right click: remove block<br>Esc: release mouse</div>
-  <div id="crosshair">+</div>
-  <div id="start"><button>Click to Play</button></div>
+  <div id="hud">
+    <div id="help"><strong>NEON ARENA</strong><br>WASD: move · Mouse: aim<br>Left click: fire · R: reload<br>Space: jump · Esc: pause</div>
+    <div id="score">SCORE&nbsp; <span id="scoreValue">0</span></div>
+    <div id="crosshair">+</div>
+    <div id="message">HIT!</div>
+    <div id="stats"><span>♥ <span id="health">100</span></span><span>AMMO <span id="ammo">12</span> / 12</span></div>
+  </div>
+  <div id="overlay"><div id="card"><h1>NEON ARENA</h1><p>An original 3D browser FPS. Aim, move around the arena, and tag the training bots.</p><p><b>WASD</b> move · <b>Mouse</b> aim · <b>Click</b> fire · <b>R</b> reload · <b>Space</b> jump</p><button id="play">PLAY</button><p id="tip">Click PLAY to capture the mouse. Press Esc to pause.</p></div></div>
 
   <script type="module">
-    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.Fog(0x87ceeb, 35, 100);
-
-    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
-    camera.rotation.order = "YXZ";
-    camera.position.set(0, 1.7, 6);
+    scene.background = new THREE.Color(0x9bd6e8);
+    scene.fog = new THREE.Fog(0x9bd6e8, 28, 90);
+    const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 150);
+    camera.rotation.order = 'YXZ';
+    camera.position.set(0, 1.7, 12);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(innerWidth, innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     document.body.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2));
+    scene.add(new THREE.HemisphereLight(0xe6f8ff, 0x35415c, 2.2));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+    sun.position.set(-8, 16, 10);
+    scene.add(sun);
 
-    const sunlight = new THREE.DirectionalLight(0xffffff, 2);
-    sunlight.position.set(-5, 12, 8);
-    scene.add(sunlight);
-
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(200, 200),
-      new THREE.MeshStandardMaterial({ color: 0x55a84f })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.name = "ground";
-    scene.add(ground);
-
-    const grid = new THREE.GridHelper(200, 200, 0x477f43, 0x477f43);
-    grid.position.y = 0.01;
+    const mat = (color, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), mat(0x29354a));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.06;
+    scene.add(floor);
+    const grid = new THREE.GridHelper(90, 45, 0x26c6c8, 0x40516a);
+    grid.position.y = -0.04;
     scene.add(grid);
 
-    const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
-    const blockMaterial = new THREE.MeshStandardMaterial({ color: 0xe6a43b });
-    const blocks = [];
-
-    function addBlock(x, y, z) {
-      const block = new THREE.Mesh(cubeGeometry, blockMaterial);
-      block.position.set(x, y, z);
-      block.userData.isBlock = true;
-      scene.add(block);
-      blocks.push(block);
+    // Low cover and colorful arena walls.
+    function box(x, y, z, sx, sy, sz, color, emissive = 0x000000) {
+      const material = mat(color);
+      if (emissive) { material.emissive = new THREE.Color(emissive); material.emissiveIntensity = 0.25; }
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      return mesh;
+    }
+    box(0, 2, -24, 52, 4, 1, 0x243b55);
+    box(-26, 2, 0, 1, 4, 50, 0x243b55);
+    box(26, 2, 0, 1, 4, 50, 0x243b55);
+    box(0, 2, 25, 52, 4, 1, 0x243b55);
+    for (const [x,z,c] of [[-8,-8,0x276678],[8,-13,0x604577],[-12,5,0x604577],[12,3,0x276678],[0,-19,0x604577]]) {
+      box(x, 0.85, z, 3.2, 1.7, 3.2, c, 0x102030);
+    }
+    // Neon pillars at the perimeter.
+    for (const [x,z] of [[-23,-21],[23,-21],[-23,21],[23,21]]) {
+      box(x, 2.2, z, 0.35, 4.4, 0.35, 0x23c6c8, 0x23c6c8);
     }
 
-    addBlock(0, 0.5, 0);
-    addBlock(1, 0.5, 0);
-    addBlock(0, 1.5, 0);
+    // Simple original training bots (not Roblox assets).
+    const bots = [];
+    const botColors = [0xff586b, 0xffc857, 0x9b7bff, 0x42d6a4, 0xff8c42];
+    function makeBot(x, z, color, phase) {
+      const group = new THREE.Group();
+      const bodyMat = mat(color);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.05, 0.55), bodyMat);
+      body.position.y = 1.05;
+      group.add(body);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.62, 0.62), mat(0xf1d1b4));
+      head.position.y = 1.91;
+      group.add(head);
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x102030, emissive: 0x23c6c8, emissiveIntensity: 1 });
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.04), eyeMat);
+        eye.position.set(side * 0.16, 1.98, 0.325);
+        group.add(eye);
+      }
+      group.position.set(x, 0, z);
+      scene.add(group);
+      const bot = { group, x, z, phase, alive: true, hp: 100, body, head };
+      bots.push(bot);
+      return bot;
+    }
+    const botSpots = [[-15,-15],[0,-17],[15,-14],[-17,0],[17,-3],[-13,14],[1,15],[15,13]];
+    botSpots.forEach(([x,z], i) => makeBot(x, z, botColors[i % botColors.length], i * 1.7));
 
     const keys = new Set();
-    let yaw = 0;
-    let pitch = 0;
-    let verticalSpeed = 0;
-    let lastTime = performance.now();
-
+    const overlay = document.querySelector('#overlay');
+    const scoreEl = document.querySelector('#scoreValue');
+    const ammoEl = document.querySelector('#ammo');
+    const healthEl = document.querySelector('#health');
+    const message = document.querySelector('#message');
+    let score = 0, ammo = 12, health = 100;
+    let yaw = 0, pitch = 0, verticalSpeed = 0, grounded = true;
+    let lastShot = 0, reloading = false, running = false;
     const raycaster = new THREE.Raycaster();
     const center = new THREE.Vector2(0, 0);
+    const clock = new THREE.Clock();
 
-    document.querySelector("#start button").addEventListener("click", () => {
+    function updateHud() {
+      scoreEl.textContent = score;
+      ammoEl.textContent = ammo;
+      healthEl.textContent = health;
+    }
+    function showMessage(text) {
+      message.textContent = text;
+      message.style.opacity = '1';
+      clearTimeout(showMessage.timer);
+      showMessage.timer = setTimeout(() => message.style.opacity = '0', 350);
+    }
+    function startGame() {
       document.body.requestPointerLock();
+    }
+    document.querySelector('#play').addEventListener('click', startGame);
+    document.addEventListener('pointerlockchange', () => {
+      running = document.pointerLockElement === document.body;
+      overlay.style.display = running ? 'none' : 'grid';
     });
-
-    document.addEventListener("pointerlockchange", () => {
-      document.querySelector("#start").style.display =
-        document.pointerLockElement === document.body ? "none" : "grid";
-    });
-
-    document.addEventListener("mousemove", (event) => {
-      if (document.pointerLockElement !== document.body) return;
-      yaw -= event.movementX * 0.002;
-      pitch -= event.movementY * 0.002;
-      pitch = Math.max(-1.5, Math.min(1.5, pitch));
+    document.addEventListener('mousemove', (e) => {
+      if (!running) return;
+      yaw -= e.movementX * 0.0022;
+      pitch -= e.movementY * 0.0022;
+      pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
       camera.rotation.set(pitch, yaw, 0);
     });
-
-    document.addEventListener("keydown", (event) => {
-      keys.add(event.code);
-      if (event.code === "Space") event.preventEvent;
+    document.addEventListener('keydown', (e) => {
+      keys.add(e.code);
+      if (e.code === 'Space') e.preventDefault();
+      if (e.code === 'KeyR') reload();
     });
+    document.addEventListener('keyup', (e) => keys.delete(e.code));
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    document.addEventListener("keyup", (event) => keys.delete(event.code));
-    document.addEventListener("contextmenu", (event) => event.preventDefault());
-
-    document.addEventListener("mousedown", (event) => {
-      if (document.pointerLockElement !== document.body) return;
-
+    function reload() {
+      if (reloading || ammo === 12) return;
+      reloading = true;
+      showMessage('RELOADING');
+      setTimeout(() => { ammo = 12; reloading = false; updateHud(); }, 950);
+    }
+    function shoot() {
+      if (!running || reloading) return;
+      const now = performance.now();
+      if (now - lastShot < 180) return;
+      lastShot = now;
+      if (ammo <= 0) { showMessage('PRESS R TO RELOAD'); return; }
+      ammo--;
+      updateHud();
       raycaster.setFromCamera(center, camera);
-      const hits = raycaster.intersectObjects([ground, ...blocks]);
-      if (!hits.length) return;
-      const hit = hits[0];
-
-      if (event.button === 2) {
-        if (hit.object.userData.isBlock) {
-          scene.remove(hit.object);
-          blocks.splice(blocks.indexOf(hit.object), 1);
+      const targets = [];
+      for (const bot of bots) if (bot.alive) targets.push(...bot.group.children);
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length) {
+        const target = hits[0].object;
+        const bot = bots.find(b => b.alive && b.group.children.includes(target));
+        if (bot) {
+          bot.hp -= target === bot.group.children[1] ? 100 : 50;
+          showMessage(target === bot.group.children[1] ? 'HEAD TAG!' : 'HIT!');
+          if (bot.hp <= 0) {
+            bot.alive = false;
+            bot.group.visible = false;
+            score += 100;
+            updateHud();
+            setTimeout(() => {
+              bot.hp = 100;
+              bot.alive = true;
+              bot.group.visible = true;
+              bot.group.position.set(bot.x, 0, bot.z);
+            }, 1800);
+          }
         }
-        return;
       }
+    }
+    document.addEventListener('mousedown', (e) => { if (e.button === 0) shoot(); });
 
-      if (event.button === 0) {
-        const normal = hit.face.normal.clone().applyQuaternion(hit.object.quaternion);
-        const point = hit.point.clone().addScaledVector(normal, 0.51);
-        const x = Math.round(point.x);
-        const y = Math.floor(point.y) + 0.5;
-        const z = Math.round(point.z);
-        const occupied = blocks.some(block =>
-          block.position.distanceTo(new THREE.Vector3(x, y, z)) < 0.1
-        );
-        if (!occupied) addBlock(x, y, z);
-      }
-    });
-
-    function animate(now) {
+    function animate() {
       requestAnimationFrame(animate);
-      const delta = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      if (document.pointerLockElement === document.body) {
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const time = clock.elapsedTime;
+      bots.forEach(bot => {
+        if (!bot.alive) return;
+        bot.group.position.y = Math.sin(time * 2.2 + bot.phase) * 0.08;
+        bot.group.rotation.y = Math.sin(time * 0.8 + bot.phase) * 0.16;
+      });
+      if (running) {
         const forward = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
         const right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
-        const movement = new THREE.Vector3();
-
-        if (keys.has("KeyW")) movement.add(forward);
-        if (keys.has("KeyS")) movement.sub(forward);
-        if (keys.has("KeyD")) movement.add(right);
-        if (keys.has("KeyA")) movement.sub(right);
-
-        if (movement.lengthSq() > 0) {
-          movement.normalize().multiplyScalar(6 * delta);
-          camera.position.add(movement);
+        const move = new THREE.Vector3();
+        if (keys.has('KeyW')) move.add(forward);
+        if (keys.has('KeyS')) move.sub(forward);
+        if (keys.has('KeyD')) move.add(right);
+        if (keys.has('KeyA')) move.sub(right);
+        if (move.lengthSq()) {
+          move.normalize().multiplyScalar(8 * dt);
+          camera.position.add(move);
         }
-
-        if (keys.has("Space") && camera.position.y <= 1.71) verticalSpeed = 7;
-        verticalSpeed -= 18 * delta;
-        camera.position.y += verticalSpeed * delta;
-
-        if (camera.position.y < 1.7) {
-          camera.position.y = 1.7;
-          verticalSpeed = 0;
-        }
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -23.5, 23.5);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -22.5, 23.5);
+        if (keys.has('Space') && grounded) { verticalSpeed = 6.5; grounded = false; }
+        verticalSpeed -= 17 * dt;
+        camera.position.y += verticalSpeed * dt;
+        if (camera.position.y <= 1.7) { camera.position.y = 1.7; verticalSpeed = 0; grounded = true; }
       }
-
       renderer.render(scene, camera);
     }
-
-    requestAnimationFrame(animate);
-
-    addEventListener("resize", () => {
+    animate();
+    addEventListener('resize', () => {
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
